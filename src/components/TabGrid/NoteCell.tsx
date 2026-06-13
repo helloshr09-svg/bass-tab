@@ -1,0 +1,116 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Note } from '@/types/song'
+import { cn } from '@/utils'
+
+export type Direction = 'next' | 'prev' | 'up' | 'down'
+
+interface NoteCellProps {
+  note: Note
+  isActive: boolean
+  isBeatDivider: boolean
+  isLastString: boolean
+  onActivate: () => void
+  onCommit: (fret: number | null) => void
+  onNavigate: (dir: Direction) => void
+  onDeactivate: () => void
+}
+
+export function NoteCell({
+  note,
+  isActive,
+  isBeatDivider,
+  isLastString,
+  onActivate,
+  onCommit,
+  onNavigate,
+  onDeactivate,
+}: NoteCellProps) {
+  const [draft, setDraft] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+  const skipBlurRef = useRef(false)
+
+  useEffect(() => {
+    if (!isActive) return
+    skipBlurRef.current = false
+    setDraft(note.fret !== null ? String(note.fret) : '')
+    const raf = requestAnimationFrame(() => {
+      inputRef.current?.focus()
+      inputRef.current?.select()
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [isActive]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const parsedFret = (): number | null => {
+    if (draft === '') return null
+    const n = parseInt(draft, 10)
+    return !isNaN(n) && n >= 0 && n <= 24 ? n : note.fret
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      skipBlurRef.current = true
+      onDeactivate()
+      return
+    }
+
+    const dirMap: Partial<Record<string, Direction>> = {
+      ArrowRight: 'next',
+      ArrowLeft: 'prev',
+      ArrowUp: 'up',
+      ArrowDown: 'down',
+      Enter: 'next',
+    }
+    const dir = e.key === 'Tab' ? (e.shiftKey ? 'prev' : 'next') : dirMap[e.key]
+
+    if (dir) {
+      e.preventDefault()
+      skipBlurRef.current = true
+      onCommit(parsedFret())
+      onNavigate(dir)
+    }
+  }
+
+  const handleBlur = () => {
+    onCommit(parsedFret())
+    if (!skipBlurRef.current) onDeactivate()
+  }
+
+  return (
+    <div
+      className={cn(
+        'relative w-7 h-8 flex items-center justify-center',
+        isBeatDivider ? 'border-l-2 border-l-gray-500' : 'border-l border-l-gray-200',
+        isLastString ? 'border-b-2 border-b-gray-700' : 'border-b border-b-gray-200',
+        isActive
+          ? 'bg-indigo-50 ring-1 ring-inset ring-indigo-400 z-10'
+          : 'hover:bg-gray-50 cursor-pointer',
+      )}
+      onClick={!isActive ? onActivate : undefined}
+    >
+      {isActive ? (
+        <input
+          ref={inputRef}
+          value={draft}
+          onChange={(e) => {
+            const raw = e.target.value.replace(/\D/g, '')
+            if (raw === '' || parseInt(raw, 10) <= 24) setDraft(raw)
+          }}
+          onBlur={handleBlur}
+          onKeyDown={handleKeyDown}
+          className="w-full h-full text-center text-xs font-mono font-bold text-indigo-700 bg-transparent outline-none caret-indigo-500"
+          maxLength={2}
+        />
+      ) : (
+        <span
+          className={cn(
+            'text-xs font-mono',
+            note.fret !== null ? 'text-gray-800 font-semibold' : 'text-gray-300',
+          )}
+        >
+          {note.fret !== null ? note.fret : '—'}
+        </span>
+      )}
+    </div>
+  )
+}
