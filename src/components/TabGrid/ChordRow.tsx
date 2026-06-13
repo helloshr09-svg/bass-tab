@@ -1,20 +1,20 @@
 import { NOTES_PER_BEAT } from '@/types/song'
 
-// Each beat cell = NOTES_PER_BEAT × 28px (w-7) = 112px = w-28
-const BEAT_WIDTH = NOTES_PER_BEAT * 28
-
 interface ChordRowProps {
   chords: string[]
+  cellPx: number
   onChordChange: (beatIndex: number, chord: string) => void
 }
 
-export function ChordRow({ chords, onChordChange }: ChordRowProps) {
+export function ChordRow({ chords, cellPx, onChordChange }: ChordRowProps) {
+  const beatWidth = NOTES_PER_BEAT * cellPx
+
   return (
     <div className="flex h-8 bg-violet-50 border-b border-gray-200">
       {chords.map((chord, bi) => (
         <div
           key={bi}
-          style={{ width: BEAT_WIDTH }}
+          style={{ width: beatWidth }}
           className="flex items-center px-1.5 border-r border-violet-200 last:border-r-0"
         >
           <input

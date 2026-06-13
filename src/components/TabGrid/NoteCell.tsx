@@ -6,6 +6,7 @@ export type Direction = 'next' | 'prev' | 'up' | 'down'
 
 interface NoteCellProps {
   note: Note
+  cellPx: number
   isActive: boolean
   isBeatDivider: boolean
   isLastString: boolean
@@ -17,6 +18,7 @@ interface NoteCellProps {
 
 export function NoteCell({
   note,
+  cellPx,
   isActive,
   isBeatDivider,
   isLastString,
@@ -78,8 +80,9 @@ export function NoteCell({
 
   return (
     <div
+      style={{ width: cellPx, height: 32 }}
       className={cn(
-        'relative w-7 h-8 flex items-center justify-center',
+        'relative flex items-center justify-center',
         isBeatDivider ? 'border-l-2 border-l-gray-500' : 'border-l border-l-gray-200',
         isLastString ? 'border-b-2 border-b-gray-700' : 'border-b border-b-gray-200',
         isActive
