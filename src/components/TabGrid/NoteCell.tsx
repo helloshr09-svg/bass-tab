@@ -83,8 +83,8 @@ export function NoteCell({
       style={{ width: cellPx, height: 32 }}
       className={cn(
         'relative flex items-center justify-center',
-        isBeatDivider ? 'border-l-2 border-l-gray-500' : 'border-l border-l-gray-200',
-        isLastString ? 'border-b-2 border-b-gray-700' : 'border-b border-b-gray-200',
+        isBeatDivider ? 'border-l-2 border-l-gray-400' : 'border-l border-l-gray-300',
+        isLastString ? 'border-b-2 border-b-gray-700' : 'border-b-2 border-b-gray-400',
         isActive
           ? 'bg-indigo-50 ring-1 ring-inset ring-indigo-400 z-10'
           : 'hover:bg-gray-50 cursor-pointer',
@@ -95,6 +95,8 @@ export function NoteCell({
         <input
           ref={inputRef}
           value={draft}
+          inputMode="numeric"
+          pattern="[0-9]*"
           onChange={(e) => {
             const raw = e.target.value.replace(/\D/g, '')
             if (raw === '' || parseInt(raw, 10) <= 24) setDraft(raw)

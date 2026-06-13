@@ -27,9 +27,9 @@ function useTabLayout() {
   }, [])
   return {
     isMobile,
-    cellPx: isMobile ? 20 : 28,      // w-5 : w-7
-    labelPx: isMobile ? 24 : 32,     // w-6 : w-8
-    measuresPerRow: isMobile ? 1 : 2,
+    cellPx: isMobile ? 20 : 24,
+    labelPx: isMobile ? 24 : 32,
+    measuresPerRow: isMobile ? 1 : 4,
   }
 }
 
@@ -116,7 +116,7 @@ export function TabGrid() {
                   {BASS_STRINGS.map((s, si) => (
                     <div
                       key={s}
-                      className={cn('flex', si === 0 && 'border-t-2 border-t-gray-700')}
+                      className={cn('flex', si === 0 && 'border-t-2 border-t-gray-700', si > 0 && 'border-t border-t-gray-300')}
                     >
                       {positions.map((pos) => (
                         <NoteCell
