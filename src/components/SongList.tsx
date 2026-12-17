@@ -1,4 +1,5 @@
-import { isBlankSong, useSongStore } from '@/store/songStore'
+import { useSaveSong } from '@/hooks/useSaveSong'
+import { useSongStore } from '@/store/songStore'
 import { useSongLibraryStore, type LibraryEntry } from '@/store/songLibraryStore'
 
 interface SongListProps {
@@ -6,20 +7,13 @@ interface SongListProps {
 }
 
 export function SongList({ onClose }: SongListProps) {
-  const { song, savedId, setSavedId, loadSong, newSong } = useSongStore()
-  const { entries, upsert, remove } = useSongLibraryStore()
-
-  const handleSave = () => {
-    const id = upsert(song, savedId ?? undefined)
-    setSavedId(id)
-  }
+  const { savedId, setSavedId, loadSong, newSong } = useSongStore()
+  const { entries, remove } = useSongLibraryStore()
+  const { save, isDirty } = useSaveSong()
 
   // 저장하지 않은 변경이 있으면 버려도 되는지 먼저 묻는다
-  const canDiscard = () => {
-    const saved = entries.find((e) => e.id === savedId)
-    const isClean = saved ? JSON.stringify(saved.song) === JSON.stringify(song) : isBlankSong(song)
-    return isClean || window.confirm('저장하지 않은 변경 내용이 사라집니다. 계속할까요?')
-  }
+  const canDiscard = () =>
+    !isDirty || window.confirm('저장하지 않은 변경 내용이 사라집니다. 계속할까요?')
 
   const handleLoad = (entry: LibraryEntry) => {
     if (canDiscard()) loadSong(entry.song, entry.id)
@@ -37,7 +31,7 @@ export function SongList({ onClose }: SongListProps) {
   }
 
   return (
-    <aside className="w-60 h-screen bg-white border-r border-gray-200 flex flex-col shrink-0">
+    <aside className="w-60 h-screen h-dvh bg-white border-r border-gray-200 flex flex-col shrink-0">
 
       {/* 헤더 */}
       <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
@@ -94,7 +88,7 @@ export function SongList({ onClose }: SongListProps) {
           새 곡
         </button>
         <button
-          onClick={handleSave}
+          onClick={save}
           className="flex-1 py-1.5 text-sm bg-indigo-500 text-white rounded hover:bg-indigo-600 transition-colors font-medium"
         >
           {savedId ? '덮어쓰기' : '저장'}

@@ -4,12 +4,15 @@ import { KeySelector } from '@/components/KeySelector'
 import { SongList } from '@/components/SongList'
 import { useSongStore } from '@/store/songStore'
 import { useExport } from '@/hooks/useExport'
+import { useSaveSong } from '@/hooks/useSaveSong'
 import { TIME_SIGNATURES } from '@/types/song'
 
 function App() {
   const [showSidebar, setShowSidebar] = useState(false)
   const { song, updateSongInfo, setTimeSignature, addMeasure, deleteMeasure, undo, redo, past, future } =
     useSongStore()
+
+  const { save, isDirty, isSaved } = useSaveSong()
 
   const exportRef = useRef<HTMLDivElement>(null)
   const { exportPng, exportPdf, isExporting } = useExport(exportRef)
@@ -33,7 +36,7 @@ function App() {
   }, [undo, redo])
 
   return (
-    <div className="flex h-screen overflow-hidden bg-gray-100">
+    <div className="flex h-screen h-dvh overflow-hidden bg-gray-100">
 
       {/* 사이드바 ─ 모바일: fixed 오버레이 / 데스크톱: flex 사이드바 */}
       {showSidebar && (
@@ -74,8 +77,21 @@ function App() {
               value={song.artist}
               onChange={(e) => updateSongInfo({ artist: e.target.value })}
               placeholder="아티스트"
-              className="text-sm text-gray-500 bg-transparent border-b border-gray-300 focus:border-indigo-400 outline-none px-1 py-0.5 w-28 sm:w-36 min-w-0"
+              className="text-sm text-gray-500 bg-transparent border-b border-gray-300 focus:border-indigo-400 outline-none px-1 py-0.5 w-24 sm:w-36 min-w-0"
             />
+
+            <button
+              onClick={save}
+              disabled={!isDirty}
+              className={`w-14 sm:w-16 h-8 shrink-0 text-sm font-bold rounded transition-colors ${
+                isSaved
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                  : 'bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40'
+              }`}
+              title="곡 목록에 저장"
+            >
+              {isSaved ? '저장됨' : '저장'}
+            </button>
 
             <KeySelector />
 
