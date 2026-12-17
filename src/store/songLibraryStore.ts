@@ -16,13 +16,13 @@ interface SongLibraryStore {
 
 export const useSongLibraryStore = create<SongLibraryStore>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       entries: [],
 
       upsert: (song, id) => {
         const savedAt = new Date().toISOString()
 
-        if (id) {
+        if (id && get().entries.some((e) => e.id === id)) {
           set((state) => ({
             entries: state.entries.map((e) =>
               e.id === id ? { ...e, song, savedAt } : e,

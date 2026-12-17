@@ -5,6 +5,7 @@ import { cn } from '@/utils'
 import { NoteCell, type Direction } from './NoteCell'
 import { ChordRow } from './ChordRow'
 import { LyricsRow } from './LyricsRow'
+import { MeasureHeader } from './MeasureHeader'
 
 interface ActiveCell {
   measureIndex: number
@@ -34,7 +35,7 @@ function useTabLayout() {
 }
 
 export function TabGrid() {
-  const { song, setNote, setLyrics, setChord } = useSongStore()
+  const { song, setNote, setLyrics, setChord, addMeasure, copyMeasure, deleteMeasure } = useSongStore()
   const [activeCell, setActiveCell] = useState<ActiveCell | null>(null)
   const { cellPx, labelPx, measuresPerRow } = useTabLayout()
 
@@ -75,37 +76,47 @@ export function TabGrid() {
   return (
     <div className="space-y-2">
       {rows.map((measureIndices, rowIdx) => (
-        <div key={rowIdx} className="flex">
+        <div key={rowIdx} data-tab-row className="flex">
 
           {/* 현 라벨 (sticky) */}
           <div
             className="sticky left-0 z-10 flex flex-col shrink-0 bg-white border-r-2 border-r-gray-700 shadow-[2px_0_4px_rgba(0,0,0,0.05)]"
             style={{ width: labelPx }}
           >
+            <div className="h-7" />
             <div className="h-8 border-b border-gray-200" />
             {BASS_STRINGS.map((s, si) => (
               <div
                 key={s}
                 className={cn(
-                  'h-8 flex items-center justify-center text-xs font-bold text-gray-500',
-                  si === 0 && 'border-t-2 border-t-gray-700',
-                  si === LAST_STRING_IDX
-                    ? 'border-b-2 border-b-gray-700'
-                    : 'border-b border-b-gray-200',
+                  'flex items-center justify-center text-xs font-bold text-gray-500',
+                  // 오른쪽 음표 줄(32px + 위 테두리)과 높이를 맞춘다
+                  si === 0
+                    ? 'h-[34px] border-t-2 border-t-gray-700'
+                    : 'h-[33px] border-t border-t-gray-200',
+                  si === LAST_STRING_IDX && 'border-b-2 border-b-gray-700',
                 )}
               >
                 {s}
               </div>
             ))}
-            <div className="h-8 border-t border-gray-200" />
+            <div className="h-8" />
           </div>
 
           {/* 마디들 */}
-          <div className="flex overflow-x-auto">
+          <div data-tab-scroll className="flex overflow-x-auto">
             {measureIndices.map((mi) => {
               const measure = song.measures[mi]
               return (
                 <div key={mi} className="border-r-2 border-r-gray-700 shrink-0">
+
+                  <MeasureHeader
+                    number={mi + 1}
+                    canDelete={song.measures.length > 1}
+                    onCopy={() => copyMeasure(mi)}
+                    onInsert={() => addMeasure(mi)}
+                    onDelete={() => deleteMeasure(mi)}
+                  />
 
                   <ChordRow
                     chords={measure.chords}

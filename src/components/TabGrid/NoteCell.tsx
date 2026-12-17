@@ -40,7 +40,7 @@ export function NoteCell({
       inputRef.current?.select()
     })
     return () => cancelAnimationFrame(raf)
-  }, [isActive]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isActive, note.fret])
 
   const parsedFret = (): number | null => {
     if (draft === '') return null
@@ -70,12 +70,17 @@ export function NoteCell({
       skipBlurRef.current = true
       onCommit(parsedFret())
       onNavigate(dir)
+      // 더 이동할 곳이 없어 이 칸에 남은 경우를 위해 원래대로 돌린다
+      requestAnimationFrame(() => {
+        skipBlurRef.current = false
+      })
     }
   }
 
   const handleBlur = () => {
+    if (skipBlurRef.current) return
     onCommit(parsedFret())
-    if (!skipBlurRef.current) onDeactivate()
+    onDeactivate()
   }
 
   return (
@@ -94,6 +99,7 @@ export function NoteCell({
       {isActive ? (
         <input
           ref={inputRef}
+          data-note-input
           value={draft}
           inputMode="numeric"
           pattern="[0-9]*"

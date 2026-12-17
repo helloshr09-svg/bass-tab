@@ -1,4 +1,4 @@
-import { useSongStore } from '@/store/songStore'
+import { isBlankSong, useSongStore } from '@/store/songStore'
 import { useSongLibraryStore, type LibraryEntry } from '@/store/songLibraryStore'
 
 interface SongListProps {
@@ -14,15 +14,26 @@ export function SongList({ onClose }: SongListProps) {
     setSavedId(id)
   }
 
-  const handleLoad = (entry: LibraryEntry) => {
-    loadSong(entry.song)
-    setSavedId(entry.id)
+  // 저장하지 않은 변경이 있으면 버려도 되는지 먼저 묻는다
+  const canDiscard = () => {
+    const saved = entries.find((e) => e.id === savedId)
+    const isClean = saved ? JSON.stringify(saved.song) === JSON.stringify(song) : isBlankSong(song)
+    return isClean || window.confirm('저장하지 않은 변경 내용이 사라집니다. 계속할까요?')
   }
 
-  const handleDelete = (e: React.MouseEvent, id: string) => {
+  const handleLoad = (entry: LibraryEntry) => {
+    if (canDiscard()) loadSong(entry.song, entry.id)
+  }
+
+  const handleNew = () => {
+    if (canDiscard()) newSong()
+  }
+
+  const handleDelete = (e: React.MouseEvent, entry: LibraryEntry) => {
     e.stopPropagation()
-    remove(id)
-    if (savedId === id) setSavedId(null)
+    if (!window.confirm(`'${entry.song.title || '(제목 없음)'}'을(를) 삭제할까요?`)) return
+    remove(entry.id)
+    if (savedId === entry.id) setSavedId(null)
   }
 
   return (
@@ -64,8 +75,8 @@ export function SongList({ onClose }: SongListProps) {
               </p>
             </div>
             <button
-              onClick={(e) => handleDelete(e, entry.id)}
-              className="shrink-0 text-gray-300 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity mt-0.5 text-base leading-none"
+              onClick={(e) => handleDelete(e, entry)}
+              className="shrink-0 text-gray-400 hover:text-red-400 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity -my-1 w-8 h-8 text-base leading-none"
               title="삭제"
             >
               ×
@@ -77,7 +88,7 @@ export function SongList({ onClose }: SongListProps) {
       {/* 액션 버튼 */}
       <div className="p-3 border-t border-gray-200 flex gap-2">
         <button
-          onClick={newSong}
+          onClick={handleNew}
           className="flex-1 py-1.5 text-sm border border-gray-300 rounded text-gray-600 hover:bg-gray-50 transition-colors"
         >
           새 곡

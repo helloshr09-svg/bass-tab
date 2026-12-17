@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { TabGrid } from '@/components/TabGrid'
 import { KeySelector } from '@/components/KeySelector'
 import { SongList } from '@/components/SongList'
@@ -8,10 +8,29 @@ import { TIME_SIGNATURES } from '@/types/song'
 
 function App() {
   const [showSidebar, setShowSidebar] = useState(false)
-  const { song, updateSongInfo, setTimeSignature, addMeasure, deleteMeasure } = useSongStore()
+  const { song, updateSongInfo, setTimeSignature, addMeasure, deleteMeasure, undo, redo, past, future } =
+    useSongStore()
 
   const exportRef = useRef<HTMLDivElement>(null)
   const { exportPng, exportPdf, isExporting } = useExport(exportRef)
+
+  // Ctrl/Cmd+Z 실행취소, Ctrl/Cmd+Shift+Z 또는 Ctrl+Y 다시실행
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+      const key = e.key.toLowerCase()
+      const isRedo = (key === 'z' && e.shiftKey) || key === 'y'
+      if (key !== 'z' && !isRedo) return
+      // 제목·코드·가사 입력칸에서는 브라우저 기본 실행취소를 쓴다
+      const target = e.target
+      if (target instanceof HTMLInputElement && !('noteInput' in target.dataset)) return
+      e.preventDefault()
+      if (isRedo) redo()
+      else undo()
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [undo, redo])
 
   return (
     <div className="flex h-screen overflow-hidden bg-gray-100">
@@ -78,7 +97,26 @@ function App() {
             </div>
 
             {/* 오른쪽 버튼 그룹 */}
-            <div className="ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="ml-auto flex items-center flex-wrap gap-1.5 sm:gap-2">
+              <button
+                onClick={undo}
+                disabled={past.length === 0}
+                className="w-8 h-8 bg-white border border-gray-300 text-gray-700 rounded hover:bg-gray-50 transition-colors disabled:opacity-40"
+                title="실행취소 (Ctrl+Z)"
+                aria-label="실행취소"
+              >
+                ↶
+              </button>
+              <button
+                onClick={redo}
+                disabled={future.length === 0}
+                className="w-8 h-8 bg-white border border-gray-300 text-gray-700 rounded hover:bg-gray-50 transition-colors disabled:opacity-40"
+                title="다시실행 (Ctrl+Shift+Z)"
+                aria-label="다시실행"
+              >
+                ↷
+              </button>
+
               <button
                 onClick={exportPng}
                 disabled={isExporting}
