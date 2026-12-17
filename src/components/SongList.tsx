@@ -1,100 +1,108 @@
 import { useSaveSong } from '@/hooks/useSaveSong'
 import { useSongStore } from '@/store/songStore'
 import { useSongLibraryStore, type LibraryEntry } from '@/store/songLibraryStore'
+import { Icon } from '@/components/Icon'
+import { cn } from '@/utils'
 
 interface SongListProps {
   onClose: () => void
+  onOpenSong: () => void  // 곡을 열거나 새로 만든 뒤
 }
 
-export function SongList({ onClose }: SongListProps) {
+export function SongList({ onClose, onOpenSong }: SongListProps) {
   const { savedId, setSavedId, loadSong, newSong } = useSongStore()
   const { entries, remove } = useSongLibraryStore()
-  const { save, isDirty } = useSaveSong()
+  const { isDirty } = useSaveSong()
 
   // 저장하지 않은 변경이 있으면 버려도 되는지 먼저 묻는다
   const canDiscard = () =>
     !isDirty || window.confirm('저장하지 않은 변경 내용이 사라집니다. 계속할까요?')
 
   const handleLoad = (entry: LibraryEntry) => {
-    if (canDiscard()) loadSong(entry.song, entry.id)
+    if (!canDiscard()) return
+    loadSong(entry.song, entry.id)
+    onOpenSong()
   }
 
   const handleNew = () => {
-    if (canDiscard()) newSong()
+    if (!canDiscard()) return
+    newSong()
+    onOpenSong()
   }
 
-  const handleDelete = (e: React.MouseEvent, entry: LibraryEntry) => {
-    e.stopPropagation()
-    if (!window.confirm(`'${entry.song.title || '(제목 없음)'}'을(를) 삭제할까요?`)) return
+  const handleDelete = (entry: LibraryEntry) => {
+    if (!window.confirm(`'${entry.song.title || '제목 없는 곡'}'을(를) 삭제할까요?`)) return
     remove(entry.id)
     if (savedId === entry.id) setSavedId(null)
   }
 
   return (
-    <aside className="w-60 h-screen h-dvh bg-white border-r border-gray-200 flex flex-col shrink-0">
-
-      {/* 헤더 */}
-      <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
-        <h2 className="text-sm font-bold text-gray-700">저장된 곡</h2>
+    <aside className="w-72 h-full bg-white border-r border-line flex flex-col" aria-label="내 곡">
+      <div className="h-16 pl-5 pr-3 flex items-center justify-between">
+        <h2 className="font-bold">내 곡</h2>
         <button
+          type="button"
           onClick={onClose}
-          className="text-gray-400 hover:text-gray-600 text-lg leading-none"
+          className="w-10 h-10 grid place-items-center rounded-lg text-ink-soft hover:bg-desk"
+          aria-label="목록 닫기"
         >
-          ×
+          <Icon name="close" />
         </button>
       </div>
 
-      {/* 곡 목록 */}
-      <ul className="flex-1 overflow-y-auto">
-        {entries.length === 0 && (
-          <li className="text-xs text-gray-400 text-center mt-10">저장된 곡이 없습니다</li>
-        )}
-        {entries.map((entry) => (
-          <li
-            key={entry.id}
-            onClick={() => handleLoad(entry)}
-            className={[
-              'group px-4 py-3 border-b border-gray-100 cursor-pointer hover:bg-gray-50',
-              'flex items-start justify-between gap-2',
-              savedId === entry.id ? 'bg-indigo-50 border-l-2 border-l-indigo-500' : '',
-            ].join(' ')}
-          >
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-gray-800 truncate">
-                {entry.song.title || '(제목 없음)'}
-              </p>
-              <p className="text-xs text-gray-500 truncate">{entry.song.artist || '—'}</p>
-              <p className="text-xs text-gray-400 mt-0.5">
-                {new Date(entry.savedAt).toLocaleDateString('ko-KR')}
-              </p>
-            </div>
-            <button
-              onClick={(e) => handleDelete(e, entry)}
-              className="shrink-0 text-gray-400 hover:text-red-400 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity -my-1 w-8 h-8 text-base leading-none"
-              title="삭제"
-            >
-              ×
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      {/* 액션 버튼 */}
-      <div className="p-3 border-t border-gray-200 flex gap-2">
+      <div className="px-3 pb-3">
         <button
+          type="button"
           onClick={handleNew}
-          className="flex-1 py-1.5 text-sm border border-gray-300 rounded text-gray-600 hover:bg-gray-50 transition-colors"
+          className="w-full h-11 flex items-center justify-center gap-1.5 text-sm font-semibold text-surf-700 bg-surf-50 hover:bg-surf-100 rounded-lg transition-colors"
         >
+          <Icon name="plus" className="w-4 h-4" />
           새 곡
         </button>
-        <button
-          onClick={save}
-          className="flex-1 py-1.5 text-sm bg-indigo-500 text-white rounded hover:bg-indigo-600 transition-colors font-medium"
-        >
-          {savedId ? '덮어쓰기' : '저장'}
-        </button>
       </div>
 
+      {entries.length === 0 ? (
+        <p className="px-5 py-8 text-sm text-center text-ink-soft">
+          아직 저장한 곡이 없어요.
+          <br />
+          위쪽 저장 버튼을 누르면 여기에 모여요.
+        </p>
+      ) : (
+        <ul className="flex-1 overflow-y-auto px-3 pb-3 space-y-1">
+          {entries.map((entry) => {
+            const isCurrent = savedId === entry.id
+            return (
+              <li
+                key={entry.id}
+                className={cn('flex items-center rounded-lg', isCurrent ? 'bg-surf-50' : 'hover:bg-desk')}
+              >
+                <button
+                  type="button"
+                  onClick={() => handleLoad(entry)}
+                  aria-current={isCurrent || undefined}
+                  className="flex-1 min-w-0 px-3 py-2.5 text-left"
+                >
+                  <span className={cn('block text-sm truncate', isCurrent ? 'font-bold text-surf-800' : 'font-medium')}>
+                    {entry.song.title || '제목 없는 곡'}
+                  </span>
+                  <span className="block mt-0.5 text-xs text-ink-soft truncate">
+                    {[entry.song.artist, new Date(entry.savedAt).toLocaleDateString('ko-KR')].filter(Boolean).join(' · ')}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(entry)}
+                  className="w-10 h-10 mr-1 grid place-items-center rounded-lg text-ink-faint hover:text-red-700 hover:bg-red-50"
+                  title="삭제"
+                  aria-label={`${entry.song.title || '제목 없는 곡'} 삭제`}
+                >
+                  <Icon name="trash" className="w-[18px] h-[18px]" />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </aside>
   )
 }

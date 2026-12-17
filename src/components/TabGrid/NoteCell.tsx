@@ -8,8 +8,7 @@ interface NoteCellProps {
   note: Note
   cellPx: number
   isActive: boolean
-  isBeatDivider: boolean
-  isLastString: boolean
+  label: string
   onActivate: () => void
   onCommit: (fret: number | null) => void
   onNavigate: (dir: Direction) => void
@@ -20,8 +19,7 @@ export function NoteCell({
   note,
   cellPx,
   isActive,
-  isBeatDivider,
-  isLastString,
+  label,
   onActivate,
   onCommit,
   onNavigate,
@@ -85,42 +83,41 @@ export function NoteCell({
 
   return (
     <div
-      style={{ width: cellPx, height: 32 }}
-      className={cn(
-        'relative flex items-center justify-center',
-        isBeatDivider ? 'border-l-2 border-l-gray-400' : 'border-l border-l-gray-300',
-        isLastString ? 'border-b-2 border-b-gray-700' : 'border-b-2 border-b-gray-400',
-        isActive
-          ? 'bg-indigo-50 ring-1 ring-inset ring-indigo-400 z-10'
-          : 'hover:bg-gray-50 cursor-pointer',
-      )}
+      data-note-cell
+      style={{ width: cellPx }}
+      className={cn('group relative h-8 grid place-items-center', !isActive && 'cursor-pointer')}
       onClick={!isActive ? onActivate : undefined}
     >
+      {/* 현 */}
+      <span className="absolute inset-x-0 top-1/2 h-px bg-line-strong" />
+
       {isActive ? (
         <input
           ref={inputRef}
           data-note-input
           value={draft}
+          aria-label={label}
           inputMode="numeric"
           pattern="[0-9]*"
+          autoComplete="off"
           onChange={(e) => {
             const raw = e.target.value.replace(/\D/g, '')
             if (raw === '' || parseInt(raw, 10) <= 24) setDraft(raw)
           }}
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
-          className="w-full h-full text-center text-xs font-mono font-bold text-indigo-700 bg-transparent outline-none caret-indigo-500"
+          className="score-input absolute inset-y-0.5 -inset-x-1 z-10 text-center text-sm font-bold tabular-nums text-surf-800 bg-surf-50 rounded-md outline-none ring-2 ring-surf-600"
           maxLength={2}
         />
+      ) : note.fret !== null ? (
+        <span className="relative px-px bg-white text-sm leading-5 font-bold tabular-nums tracking-tighter group-hover:text-surf-700">
+          {note.fret}
+        </span>
       ) : (
         <span
-          className={cn(
-            'text-xs font-mono',
-            note.fret !== null ? 'text-gray-800 font-semibold' : 'text-gray-300',
-          )}
-        >
-          {note.fret !== null ? note.fret : '—'}
-        </span>
+          data-export-hidden
+          className="relative w-2.5 h-2.5 rounded-full bg-surf-600 opacity-0 [@media(hover:hover)]:group-hover:opacity-40"
+        />
       )}
     </div>
   )

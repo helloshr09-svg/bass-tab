@@ -1,21 +1,35 @@
-import { useEffect, useRef, useState } from 'react'
-import { TabGrid } from '@/components/TabGrid'
-import { KeySelector } from '@/components/KeySelector'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Icon } from '@/components/Icon'
+import { Menu } from '@/components/Menu'
 import { SongList } from '@/components/SongList'
-import { useSongStore } from '@/store/songStore'
+import { TabGrid } from '@/components/TabGrid'
+import { Toolbar } from '@/components/Toolbar'
 import { useExport } from '@/hooks/useExport'
 import { useSaveSong } from '@/hooks/useSaveSong'
-import { TIME_SIGNATURES } from '@/types/song'
+import { useSongStore } from '@/store/songStore'
+import { cn } from '@/utils'
+
+const EXPORT_WIDTH = 1560  // 어느 기기에서 내보내도 한 줄에 네 마디가 들어가는 폭
+const DESKTOP_QUERY = '(min-width: 768px)'
 
 function App() {
-  const [showSidebar, setShowSidebar] = useState(false)
-  const { song, updateSongInfo, setTimeSignature, addMeasure, deleteMeasure, undo, redo, past, future } =
-    useSongStore()
-
+  const [showSongs, setShowSongs] = useState(false)
+  const [sheetWidth, setSheetWidth] = useState(0)
+  const { song, updateSongInfo, addMeasure, undo, redo } = useSongStore()
   const { save, isDirty, isSaved } = useSaveSong()
 
+  const widthRef = useRef<HTMLDivElement>(null)
   const exportRef = useRef<HTMLDivElement>(null)
   const { exportPng, exportPdf, isExporting } = useExport(exportRef)
+
+  useLayoutEffect(() => {
+    const element = widthRef.current!
+    const measure = () => setSheetWidth(element.clientWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
 
   // Ctrl/Cmd+Z 실행취소, Ctrl/Cmd+Shift+Z 또는 Ctrl+Y 다시실행
   useEffect(() => {
@@ -36,153 +50,120 @@ function App() {
   }, [undo, redo])
 
   return (
-    <div className="flex h-screen h-dvh overflow-hidden bg-gray-100">
+    <div className="flex h-screen h-dvh overflow-hidden">
 
-      {/* 사이드바 ─ 모바일: fixed 오버레이 / 데스크톱: flex 사이드바 */}
-      {showSidebar && (
+      {/* 내 곡 ─ 폰: 화면 위에 겹침 / 넓은 화면: 옆에 나란히 */}
+      {showSongs && (
         <>
-          {/* 모바일 딤 배경 */}
-          <div
-            className="fixed inset-0 bg-black/40 z-20 md:hidden"
-            onClick={() => setShowSidebar(false)}
-          />
-          <div className="fixed inset-y-0 left-0 z-30 md:relative md:inset-auto md:z-auto shrink-0">
-            <SongList onClose={() => setShowSidebar(false)} />
+          <div className="fixed inset-0 bg-ink/40 z-30 md:hidden" onClick={() => setShowSongs(false)} />
+          <div className="fixed inset-y-0 left-0 z-40 md:static shrink-0">
+            <SongList
+              onClose={() => setShowSongs(false)}
+              onOpenSong={() => {
+                if (!window.matchMedia(DESKTOP_QUERY).matches) setShowSongs(false)
+              }}
+            />
           </div>
         </>
       )}
 
-      {/* 메인 영역 */}
-      <div className="flex-1 min-w-0 overflow-y-auto">
-        <div className="p-3 sm:p-6 space-y-3 sm:space-y-4">
+      <div className="flex-1 min-w-0 flex flex-col">
 
-          {/* 툴바 */}
-          <div className="flex items-center gap-2 sm:gap-3 flex-wrap gap-y-2">
-
+        <header className="shrink-0 bg-white border-b border-line">
+          <div className="max-w-[1640px] mx-auto h-16 px-3 sm:px-6 flex items-center gap-2">
             <button
-              onClick={() => setShowSidebar((v) => !v)}
-              className="w-8 h-8 shrink-0 flex items-center justify-center rounded border border-gray-300 text-gray-600 hover:bg-gray-200 transition-colors"
-              title="곡 목록"
+              type="button"
+              onClick={() => setShowSongs((v) => !v)}
+              aria-expanded={showSongs}
+              className="h-11 px-3 -ml-1 sm:-ml-3 flex items-center gap-2 text-sm font-semibold rounded-lg hover:bg-desk transition-colors"
             >
-              ☰
+              <Icon name="list" />
+              내 곡
             </button>
 
-            <input
-              value={song.title}
-              onChange={(e) => updateSongInfo({ title: e.target.value })}
-              placeholder="곡 제목"
-              className="text-lg sm:text-xl font-bold bg-transparent border-b-2 border-gray-300 focus:border-indigo-500 outline-none px-1 py-0.5 w-32 sm:w-48 min-w-0"
-            />
-            <input
-              value={song.artist}
-              onChange={(e) => updateSongInfo({ artist: e.target.value })}
-              placeholder="아티스트"
-              className="text-sm text-gray-500 bg-transparent border-b border-gray-300 focus:border-indigo-400 outline-none px-1 py-0.5 w-24 sm:w-36 min-w-0"
-            />
+            <h1 className="hidden sm:block flex-1 text-center text-sm font-bold text-ink-faint">Bass Tab Editor</h1>
+
+            <Menu
+              label="내보내기"
+              disabled={isExporting}
+              className="ml-auto sm:ml-0 h-11 px-3 flex items-center gap-1.5 text-sm font-semibold rounded-lg hover:bg-desk transition-colors disabled:opacity-40"
+              items={[
+                { label: 'PDF로 저장', onSelect: exportPdf },
+                { label: '이미지로 저장', onSelect: exportPng },
+              ]}
+            >
+              <Icon name="export" />
+              내보내기
+            </Menu>
 
             <button
+              type="button"
               onClick={save}
               disabled={!isDirty}
-              className={`w-14 sm:w-16 h-8 shrink-0 text-sm font-bold rounded transition-colors ${
-                isSaved
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                  : 'bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40'
-              }`}
-              title="곡 목록에 저장"
+              className={cn(
+                'h-11 min-w-[6.25rem] px-4 flex items-center justify-center gap-1.5 text-[15px] font-bold rounded-lg transition-colors',
+                isDirty
+                  ? 'bg-surf-600 text-white hover:bg-surf-700'
+                  : 'bg-surf-50 text-surf-700 ring-1 ring-inset ring-surf-200',
+              )}
             >
+              <Icon name={isSaved ? 'check' : 'save'} />
               {isSaved ? '저장됨' : '저장'}
             </button>
-
-            <KeySelector />
-
-            {/* 박자표 */}
-            <div className="flex rounded overflow-hidden border border-gray-300 shrink-0">
-              {TIME_SIGNATURES.map((ts) => (
-                <button
-                  key={ts}
-                  onClick={() => setTimeSignature(ts)}
-                  className={`px-2 sm:px-3 py-1 text-sm font-medium transition-colors ${
-                    song.timeSignature === ts
-                      ? 'bg-indigo-500 text-white'
-                      : 'bg-white text-gray-600 hover:bg-gray-50'
-                  }`}
-                >
-                  {ts}
-                </button>
-              ))}
-            </div>
-
-            {/* 오른쪽 버튼 그룹 */}
-            <div className="ml-auto flex items-center flex-wrap gap-1.5 sm:gap-2">
-              <button
-                onClick={undo}
-                disabled={past.length === 0}
-                className="w-8 h-8 bg-white border border-gray-300 text-gray-700 rounded hover:bg-gray-50 transition-colors disabled:opacity-40"
-                title="실행취소 (Ctrl+Z)"
-                aria-label="실행취소"
-              >
-                ↶
-              </button>
-              <button
-                onClick={redo}
-                disabled={future.length === 0}
-                className="w-8 h-8 bg-white border border-gray-300 text-gray-700 rounded hover:bg-gray-50 transition-colors disabled:opacity-40"
-                title="다시실행 (Ctrl+Shift+Z)"
-                aria-label="다시실행"
-              >
-                ↷
-              </button>
-
-              <button
-                onClick={exportPng}
-                disabled={isExporting}
-                className="text-xs sm:text-sm px-2 sm:px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                title="PNG 이미지로 저장"
-              >
-                {isExporting ? '…' : '이미지'}
-              </button>
-              <button
-                onClick={exportPdf}
-                disabled={isExporting}
-                className="text-xs sm:text-sm px-2 sm:px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                title="PDF로 저장"
-              >
-                {isExporting ? '…' : 'PDF'}
-              </button>
-
-              <div className="w-px h-5 bg-gray-300 hidden sm:block" />
-
-              <button
-                onClick={() => addMeasure()}
-                className="text-xs sm:text-sm px-2 sm:px-3 py-1.5 bg-indigo-500 text-white rounded hover:bg-indigo-600 transition-colors"
-              >
-                + 마디
-              </button>
-              <button
-                onClick={() => deleteMeasure(song.measures.length - 1)}
-                disabled={song.measures.length <= 1}
-                className="text-xs sm:text-sm px-2 sm:px-3 py-1.5 bg-gray-200 text-gray-600 rounded hover:bg-gray-300 transition-colors disabled:opacity-40"
-              >
-                − 마디
-              </button>
-            </div>
           </div>
+        </header>
 
-          {/* 탭 렌더러 (캡처 대상) */}
-          <div ref={exportRef} className="bg-white rounded-lg p-3 sm:p-4 w-full overflow-x-auto">
-            <div className="mb-3 pb-2 border-b border-gray-200">
-              <p className="text-base sm:text-lg font-bold text-gray-800">
-                {song.title || '(제목 없음)'}
-              </p>
-              <p className="text-xs sm:text-sm text-gray-500">
-                {[song.artist, `Key: ${song.key}`, song.timeSignature].filter(Boolean).join('  ·  ')}
-              </p>
+        <Toolbar />
+
+        <main className="flex-1 min-h-0 overflow-y-auto">
+          <div className="max-w-[1640px] mx-auto p-2 sm:p-6">
+
+            {/* 악보 (캡처 대상) */}
+            <div ref={exportRef} className="bg-white rounded-xl shadow-sm p-2.5 pt-4 sm:p-8 overflow-hidden">
+              <div className="mb-4 sm:mb-6">
+                <input
+                  value={song.title}
+                  onChange={(e) => updateSongInfo({ title: e.target.value })}
+                  placeholder="곡 제목"
+                  aria-label="곡 제목"
+                  className="block w-full text-2xl sm:text-3xl font-bold tracking-tight bg-transparent outline-none rounded focus:bg-surf-50 placeholder:text-ink-faint/70"
+                />
+                <div className="mt-1 flex items-baseline gap-3">
+                  <input
+                    value={song.artist}
+                    onChange={(e) => updateSongInfo({ artist: e.target.value })}
+                    placeholder="아티스트"
+                    aria-label="아티스트"
+                    className="score-input flex-1 min-w-0 text-base text-ink-soft bg-transparent outline-none rounded focus:bg-surf-50 placeholder:text-ink-faint/70"
+                  />
+                  <p className="text-sm text-ink-soft whitespace-nowrap">
+                    Key {song.key} · {song.timeSignature}
+                  </p>
+                </div>
+              </div>
+
+              <div ref={widthRef}>
+                {sheetWidth > 0 && <TabGrid width={isExporting ? EXPORT_WIDTH : sheetWidth} />}
+              </div>
             </div>
-            <TabGrid />
-          </div>
 
-        </div>
+            <button
+              type="button"
+              onClick={() => addMeasure()}
+              className="mt-2 sm:mt-4 w-full h-12 flex items-center justify-center gap-1.5 text-sm font-semibold text-surf-700 rounded-xl border border-dashed border-surf-200 hover:bg-surf-50 hover:border-surf-600 transition-colors"
+            >
+              <Icon name="plus" className="w-4 h-4" />
+              마디 추가
+            </button>
+          </div>
+        </main>
       </div>
+
+      {isExporting && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-desk" role="status">
+          <p className="font-semibold text-ink-soft">악보를 내보내는 중…</p>
+        </div>
+      )}
     </div>
   )
 }

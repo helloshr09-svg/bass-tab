@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useSongStore } from '@/store/songStore'
 import { BASS_STRINGS, NOTES_PER_BEAT, notesPerMeasure } from '@/types/song'
-import { cn } from '@/utils'
 import { NoteCell, type Direction } from './NoteCell'
 import { ChordRow } from './ChordRow'
 import { LyricsRow } from './LyricsRow'
@@ -14,32 +13,27 @@ interface ActiveCell {
 }
 
 const LAST_STRING_IDX = BASS_STRINGS.length - 1
-const MOBILE_BREAKPOINT = 640  // Tailwind sm
+const LABEL_PX = 20
+const MIN_CELL_PX = 17
 
-// 모바일 여부를 감지해 셀 크기와 마디 수를 반환
-function useTabLayout() {
-  const [isMobile, setIsMobile] = useState(
-    () => typeof window !== 'undefined' && window.innerWidth < MOBILE_BREAKPOINT,
-  )
-  useEffect(() => {
-    const handler = () => setIsMobile(window.innerWidth < MOBILE_BREAKPOINT)
-    window.addEventListener('resize', handler)
-    return () => window.removeEventListener('resize', handler)
-  }, [])
-  return {
-    isMobile,
-    cellPx: isMobile ? 20 : 24,
-    labelPx: isMobile ? 24 : 32,
-    measuresPerRow: isMobile ? 1 : 4,
-  }
+// 가로 스크롤 없이 폭에 맞도록 한 줄의 마디 수와 칸 크기를 정한다
+function fitLayout(width: number, noteCount: number) {
+  const available = width - LABEL_PX - 2
+  const measuresPerRow = [4, 2].find((n) => available / (n * noteCount) >= MIN_CELL_PX) ?? 1
+  const cellPx = available / (measuresPerRow * noteCount)
+  return { measuresPerRow, cellPx: Math.max(16, Math.floor(cellPx * 4) / 4) }
 }
 
-export function TabGrid() {
+interface TabGridProps {
+  width: number  // 악보를 그릴 수 있는 폭(px)
+}
+
+export function TabGrid({ width }: TabGridProps) {
   const { song, setNote, setLyrics, setChord, addMeasure, copyMeasure, deleteMeasure } = useSongStore()
   const [activeCell, setActiveCell] = useState<ActiveCell | null>(null)
-  const { cellPx, labelPx, measuresPerRow } = useTabLayout()
 
   const noteCount = notesPerMeasure(song.timeSignature)
+  const { measuresPerRow, cellPx } = fitLayout(width, noteCount)
   const positions = Array.from({ length: noteCount }, (_, i) => i)
 
   const navigate = (from: ActiveCell, dir: Direction) => {
@@ -74,73 +68,60 @@ export function TabGrid() {
   }
 
   return (
-    <div className="space-y-2">
-      {rows.map((measureIndices, rowIdx) => (
-        <div key={rowIdx} data-tab-row className="flex">
+    <div className="space-y-5">
+      {rows.map((measureIndices) => (
+        <div key={measureIndices[0]} data-tab-row className="flex">
 
-          {/* 현 라벨 (sticky) */}
-          <div
-            className="sticky left-0 z-10 flex flex-col shrink-0 bg-white border-r-2 border-r-gray-700 shadow-[2px_0_4px_rgba(0,0,0,0.05)]"
-            style={{ width: labelPx }}
-          >
-            <div className="h-7" />
-            <div className="h-8 border-b border-gray-200" />
-            {BASS_STRINGS.map((s, si) => (
-              <div
-                key={s}
-                className={cn(
-                  'flex items-center justify-center text-xs font-bold text-gray-500',
-                  // 오른쪽 음표 줄(32px + 위 테두리)과 높이를 맞춘다
-                  si === 0
-                    ? 'h-[34px] border-t-2 border-t-gray-700'
-                    : 'h-[33px] border-t border-t-gray-200',
-                  si === LAST_STRING_IDX && 'border-b-2 border-b-gray-700',
-                )}
-              >
+          {/* 현 이름 */}
+          <div className="shrink-0 pt-16" style={{ width: LABEL_PX }}>
+            {BASS_STRINGS.map((s) => (
+              <div key={s} className="h-8 flex items-center text-xs font-semibold text-ink-faint">
                 {s}
               </div>
             ))}
-            <div className="h-8" />
           </div>
 
-          {/* 마디들 */}
-          <div data-tab-scroll className="flex overflow-x-auto">
-            {measureIndices.map((mi) => {
-              const measure = song.measures[mi]
-              return (
-                <div key={mi} className="border-r-2 border-r-gray-700 shrink-0">
+          {measureIndices.map((mi, column) => {
+            const measure = song.measures[mi]
+            return (
+              <div key={mi} className="shrink-0" style={{ width: cellPx * noteCount }}>
+                <MeasureHeader
+                  number={mi + 1}
+                  canDelete={song.measures.length > 1}
+                  onCopy={() => copyMeasure(mi)}
+                  onInsert={() => addMeasure(mi)}
+                  onDelete={() => deleteMeasure(mi)}
+                />
 
-                  <MeasureHeader
-                    number={mi + 1}
-                    canDelete={song.measures.length > 1}
-                    onCopy={() => copyMeasure(mi)}
-                    onInsert={() => addMeasure(mi)}
-                    onDelete={() => deleteMeasure(mi)}
-                  />
+                <ChordRow
+                  measureNumber={mi + 1}
+                  chords={measure.chords}
+                  onChordChange={(bi, chord) => setChord(mi, bi, chord)}
+                />
 
-                  <ChordRow
-                    chords={measure.chords}
-                    cellPx={cellPx}
-                    onChordChange={(bi, chord) => setChord(mi, bi, chord)}
-                  />
+                <div className="relative">
+                  {/* 박 구분선과 마디선: 첫 현에서 마지막 현까지 */}
+                  {positions
+                    .filter((pos) => pos !== 0 && pos % NOTES_PER_BEAT === 0)
+                    .map((pos) => (
+                      <span key={pos} className="absolute inset-y-4 w-px bg-line" style={{ left: pos * cellPx }} />
+                    ))}
+                  {column === 0 && <span className="absolute inset-y-4 left-0 w-0.5 bg-ink" />}
+                  <span className="absolute inset-y-4 -right-px w-0.5 bg-ink" />
 
                   {BASS_STRINGS.map((s, si) => (
-                    <div
-                      key={s}
-                      className={cn('flex', si === 0 && 'border-t-2 border-t-gray-700', si > 0 && 'border-t border-t-gray-300')}
-                    >
+                    <div key={s} data-string={s} className="flex">
                       {positions.map((pos) => (
                         <NoteCell
                           key={pos}
                           note={measure.strings[s][pos]}
                           cellPx={cellPx}
+                          label={`${mi + 1}번 마디 ${s}현 ${pos + 1}번째 칸 프렛`}
                           isActive={
                             activeCell?.measureIndex === mi &&
                             activeCell.stringIndex === si &&
                             activeCell.position === pos
                           }
-                          isBeatDivider={pos !== 0 && pos % NOTES_PER_BEAT === 0}
-                          isLastString={si === LAST_STRING_IDX}
                           onActivate={() =>
                             setActiveCell({ measureIndex: mi, stringIndex: si, position: pos })
                           }
@@ -153,16 +134,16 @@ export function TabGrid() {
                       ))}
                     </div>
                   ))}
-
-                  <LyricsRow
-                    lyrics={measure.lyrics}
-                    onLyricsChange={(v) => setLyrics(mi, v)}
-                  />
                 </div>
-              )
-            })}
-          </div>
 
+                <LyricsRow
+                  measureNumber={mi + 1}
+                  lyrics={measure.lyrics}
+                  onLyricsChange={(v) => setLyrics(mi, v)}
+                />
+              </div>
+            )
+          })}
         </div>
       ))}
     </div>

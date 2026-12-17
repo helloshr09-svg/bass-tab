@@ -20,7 +20,9 @@ export function useExport(containerRef: React.RefObject<HTMLElement | null>) {
   const capture = useCallback(async () => {
     const { toPng } = await import('html-to-image')
     const container = containerRef.current!
-    // 화면 폭에 가려진 마디까지 담기도록 캡처하는 동안만 전체 폭으로 펼친다 (index.css)
+    // isExporting에 맞춰 내보내기용 폭으로 다시 그려질 때까지 기다린다
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    // 캡처하는 동안만 악보의 실제 폭만큼 펼친다 (index.css)
     container.dataset.exporting = ''
     // 비어 있는 칸의 안내 문구는 결과물에 찍히지 않게 잠시 비운다
     const placeholders = Array.from(container.querySelectorAll('input'), (input) => {

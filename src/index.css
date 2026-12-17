@@ -2,11 +2,33 @@
 @tailwind components;
 @tailwind utilities;
 
-/* 이미지·PDF 캡처 중에는 가로 스크롤 영역을 모두 펼친다 */
+@layer base {
+  body {
+    @apply bg-desk text-ink antialiased;
+  }
+  button,
+  select {
+    touch-action: manipulation;
+  }
+  :focus-visible {
+    @apply outline outline-2 outline-offset-1 outline-surf-600;
+  }
+}
+
+/* iOS는 글자가 16px보다 작은 입력칸을 누르면 화면을 확대해 버린다 */
+@media (pointer: coarse) {
+  .score-input {
+    font-size: 16px;
+  }
+}
+
+/* 이미지·PDF 캡처 중에는 악보를 실제 폭만큼 펼치고 입력칸 배경을 숨긴다 */
 [data-exporting] {
   width: max-content !important;
   overflow: visible !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
-[data-exporting] [data-tab-scroll] {
-  overflow: visible !important;
+[data-exporting] input {
+  background: transparent !important;
 }
