@@ -1,27 +1,23 @@
-import { NOTES_PER_BEAT } from '@/types/song'
-
 interface ChordRowProps {
+  measureNumber: number
   chords: string[]
-  cellPx: number
   onChordChange: (beatIndex: number, chord: string) => void
 }
 
-export function ChordRow({ chords, cellPx, onChordChange }: ChordRowProps) {
-  const beatWidth = NOTES_PER_BEAT * cellPx
-
+export function ChordRow({ measureNumber, chords, onChordChange }: ChordRowProps) {
   return (
-    <div className="flex h-8 bg-violet-50 border-b border-gray-200">
+    <div className="flex h-8">
       {chords.map((chord, bi) => (
-        <div
-          key={bi}
-          style={{ width: beatWidth }}
-          className="flex items-center px-1.5 border-r border-violet-200 last:border-r-0"
-        >
+        <div key={bi} className="flex-1 min-w-0 pl-0.5 pr-1">
           <input
             value={chord}
             onChange={(e) => onChordChange(bi, e.target.value)}
-            placeholder="—"
-            className="w-full text-xs font-bold text-violet-700 bg-transparent outline-none placeholder:text-violet-300"
+            placeholder={bi === 0 ? '코드' : ''}
+            aria-label={`${measureNumber}번 마디 ${bi + 1}박 코드`}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            className="score-input w-full h-7 px-1 rounded text-sm font-bold text-surf-700 bg-desk/70 hover:bg-desk focus:bg-surf-50 outline-none focus:ring-2 focus:ring-surf-600 placeholder:font-normal placeholder:text-ink-faint"
           />
         </div>
       ))}
